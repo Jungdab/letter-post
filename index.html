@@ -53,7 +53,7 @@ section{animation:appear .45s ease-out}
 </article>
 <nav aria-label="편지지 색상">편지지 <button aria-label="장미"></button><button aria-label="숲"></button><button aria-label="바다"></button><span style="margin-left:auto" id="count"></span></nav>
 <footer><button class="alt" id="preview">미리보기</button><button id="copy">편지 링크 복사</button></footer>
-<small>링크를 가진 누구나 편지를 읽을 수 있어요. 민감한 내용은 피해주세요.<br>긴 편지는 공유 앱에서 링크가 잘릴 수 있어요.</small>
+<small>링크를 가진 누구나 편지를 읽을 수 있어요. 민감한 내용은 피해주세요.<br>링크를 만들면 암호화한 편지가 Cloudflare에 저장돼요. 키는 링크에만 담겨요.</small>
 <input readonly hidden id="address" aria-label="공유 주소">
 <div id="status" role="status"></div>
 </section>
@@ -94,15 +94,50 @@ function encode(d){
 function decode(s){
 
  const d=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))))
+ return validate(d)
+}
+function validate(d){
  if(!Array.isArray(d)||d.length!==4||![0,1,2,3].includes(d[3])||![24,Infinity,24].every((n,i)=>typeof d[i]==='string'&&d[i].length<=n&&d[i].trim()))throw Error()
  return d
 }
+const api='https://letter-post-api.jungdab-letter.workers.dev/'
+const base=location.protocol==='file:'?'https://jungdab.github.io/letter-post/':location.origin+location.pathname
+const pack=b=>btoa(String.fromCharCode(...b)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+const unpack=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+const importKey=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
+async function save(d){
+ const raw=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+ const plain=new TextEncoder().encode(JSON.stringify(d))
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},await importKey(raw),plain)
+ const res=await fetch(api,{method:'POST',body:new Blob([iv,cipher],{type:'application/octet-stream'}),signal:AbortSignal.timeout(15000)})
+ if(!res.ok)throw Error()
+ const id=await res.text()
+ if(!/^[\w-]{16}$/.test(id))throw Error()
+ return base+'#2.'+id+'.'+pack(raw)
+}
+async function readShort(hash){
+ if(!/^#2\.[\w-]{16}\.[\w-]{22}$/.test(hash))throw Error()
+ const [,id,k]=hash.split('.')
+ const res=await fetch(api+id,{signal:AbortSignal.timeout(15000)})
+ if(!res.ok)throw Error()
+ const b=new Uint8Array(await res.arrayBuffer())
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await importKey(unpack(k)),b.slice(12))
+ return validate(JSON.parse(new TextDecoder().decode(plain)))
+}
+
 $('copy').onclick=async()=>{
  const d=data();if(!d)return
- const url=(location.protocol==='file:'?'https://jungdab.github.io/letter-post/':location.origin+location.pathname)+'#v1='+encode(d)
+ let url
+ $('copy').disabled=true
+ $('status').textContent='링크를 만드는 중이에요…'
+ try{if(location.protocol==='file:')throw Error();url=await save(d)}
+ catch{url=base+'#v1='+encode(d)}
+ finally{$('copy').disabled=false}
+ if(location.hash||JSON.stringify(d)!==JSON.stringify([$('to').value.trim()||'소중한 당신',$('msg').value,$('from').value.trim()||'익명',theme]))return
+ const note=url.includes('#v1=')?'짧은 링크 대신 내용이 포함된 긴 링크를 만들었어요. ':''
  $('address').value=url;$('address').hidden=false
- try{await navigator.clipboard.writeText(url);$('status').textContent='링크를 복사했어요. 이제 건네주세요!'}
- catch{$('address').select();$('status').textContent='위 주소를 직접 복사해 주세요.'}
+ try{await navigator.clipboard.writeText(url);$('status').textContent=note+'링크를 복사했어요. 이제 건네주세요!'}
+ catch{$('address').select();$('status').textContent=note+'위 주소를 직접 복사해 주세요.'}
 }
 function show([a,b,c,n],preview){
  draft=preview;paint(n)
@@ -120,9 +155,16 @@ function edit(){
  $('title').textContent='';reset();paint(draft?theme:0)
 }
 $('back').onclick=()=>{if(location.hash)history.replaceState(null,'',location.href.split('#')[0]);edit()}
-function route(){
+async function route(){
  edit()
  if(location.hash)try{
+ const hash=location.hash
+ if(hash.startsWith('#2.')){
+  $('editor').hidden=true;$('title').textContent='편지를 불러오는 중…'
+  try{const d=await readShort(hash);if(hash===location.hash)show(d,false)}
+  catch{if(hash===location.hash){edit();$('title').textContent='편지를 열 수 없어요';$('status').textContent='링크와 인터넷 연결을 확인한 뒤 다시 열어 주세요.'}}
+  return
+ }
  if(!location.hash.startsWith('#v1='))throw Error()
  show(decode(location.hash.slice(4)),false)
  }catch{$('status').textContent='편지 링크가 잘못되었어요. 주소 전체를 확인해 주세요.';$('title').textContent='편지를 열 수 없어요'}
