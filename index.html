@@ -48,12 +48,12 @@ section{animation:appear .45s ease-out}
 <section id="editor">
 <article id="sheet">
 <label><i>To.</i><input id="to" aria-label="받는 사람" maxlength="24" placeholder="받는 사람"></label>
-<textarea id="msg" aria-label="편지 내용" maxlength="400" placeholder="전하고 싶은 마음을 적어 보세요."></textarea>
+<textarea id="msg" aria-label="편지 내용" placeholder="전하고 싶은 마음을 적어 보세요."></textarea>
 <label class="end"><i>From.</i><input id="from" aria-label="보내는 사람" maxlength="24" placeholder="보내는 사람"></label>
 </article>
 <nav aria-label="편지지 색상">편지지 <button aria-label="장미"></button><button aria-label="숲"></button><button aria-label="바다"></button><span style="margin-left:auto" id="count"></span></nav>
 <footer><button class="alt" id="preview">미리보기</button><button id="copy">편지 링크 복사</button></footer>
-<small>링크를 가진 누구나 편지를 읽을 수 있어요. 민감한 내용은 피해주세요.</small>
+<small>링크를 가진 누구나 편지를 읽을 수 있어요. 민감한 내용은 피해주세요.<br>긴 편지는 공유 앱에서 링크가 잘릴 수 있어요.</small>
 <input readonly hidden id="address" aria-label="공유 주소">
 <div id="status" role="status"></div>
 </section>
@@ -76,7 +76,7 @@ function paint(n){
  })
 }
 function reset(){
- $('count').textContent=$('msg').value.length+' / 400'
+ $('count').textContent=$('msg').value.length.toLocaleString('ko-KR')+'자'
  $('address').hidden=true
  $('status').textContent=''
 }
@@ -86,12 +86,15 @@ function data(){
  return [$('to').value.trim()||'소중한 당신',$('msg').value,$('from').value.trim()||'익명',theme]
 }
 function encode(d){
- return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ const bytes=new TextEncoder().encode(JSON.stringify(d))
+ const parts=[]
+ for(let i=0;i<bytes.length;i+=8192)parts.push(String.fromCharCode(...bytes.subarray(i,i+8192)))
+ return btoa(parts.join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
 function decode(s){
- if(s.length>5000)throw Error()
+
  const d=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))))
- if(!Array.isArray(d)||d.length!==4||![0,1,2,3].includes(d[3])||![24,400,24].every((n,i)=>typeof d[i]==='string'&&d[i].length<=n&&d[i].trim()))throw Error()
+ if(!Array.isArray(d)||d.length!==4||![0,1,2,3].includes(d[3])||![24,Infinity,24].every((n,i)=>typeof d[i]==='string'&&d[i].length<=n&&d[i].trim()))throw Error()
  return d
 }
 $('copy').onclick=async()=>{
