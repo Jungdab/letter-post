@@ -3,12 +3,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>한 장의 마음 · Letter Post</title>
+<title>Letter Post</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;width:min(92%,630px);background:radial-gradient(#cfc6b885 .8px,transparent 1px) 0 0/16px 16px,#f4efe6;color:#393831;font:15px/1.6 system-ui,sans-serif;padding:5vh 0;text-align:center;--ink:#a34236;--paper:#fffdf6}
-header{font:bold 13px Georgia;letter-spacing:4px;color:var(--ink)}
-h1{font: bold clamp(27px,6vw,36px) serif;letter-spacing:-1px;margin:15px 0 26px}
+header{margin-bottom:26px;font:bold 16px Georgia;letter-spacing:4px;color:var(--ink)}
+h1:empty{display:none}h1{font: bold clamp(27px,6vw,36px) serif;letter-spacing:-1px;margin:15px 0 26px}
 article{position:relative;text-align:left;background:var(--paper);padding:38px 7% 30px;box-shadow:0 12px 32px #63462117,0 2px 4px #63462116;border-radius:5px;overflow-wrap:anywhere}
 article:before{content:"";position:absolute;inset:0 0 auto;height:7px;background:repeating-linear-gradient(-55deg,var(--ink) 0 16px,transparent 16px 30px,#506681 30px 46px,transparent 46px 60px)}
 svg{position:absolute;right:6%;top:23px;width:92px;transform:rotate(7deg);color:var(--ink)}
@@ -36,8 +36,8 @@ section{animation:appear .45s ease-out}
 @keyframes appear{from{opacity:0;transform:translateY(10px)}}
 @media(max-width:460px){button{padding:13px 8px}svg{width:72px}label,.line{padding-right:69px}.end{padding:0}textarea{height:204px}}
 </style>
-<header>✉ LETTER POST</header>
-<h1 id="title">한 장의 마음</h1>
+<header>LETTER POST</header>
+<h1 id="title"></h1>
 <svg id="stamp" viewBox="0 0 112 90" aria-hidden="true">
 <path fill="currentColor" d="M38 4h70v82H38z" stroke="var(--paper)" stroke-width="6" stroke-dasharray="4 5"/>
 <g fill="none" stroke="var(--paper)"><path d="M45 11h56v68H45z"/><circle cx="73" cy="39" r="20"/></g>
@@ -109,12 +109,12 @@ function show([a,b,c,n],preview){
  $('back').hidden=false;$('back').textContent=draft?'계속 쓰기':'나도 편지 쓰기'
  $('letter').prepend($('stamp'));window.scrollTo(0,0)
 }
-$('seal').onclick=()=>{$('cover').hidden=true;$('reader').hidden=false;$('title').textContent='한 장의 마음'}
+$('seal').onclick=()=>{$('cover').hidden=true;$('reader').hidden=false;$('title').textContent=''}
 $('preview').onclick=()=>{const d=data();if(d)show(d,true)}
 function edit(){
  $('sheet').prepend($('stamp'));$('editor').hidden=false
  $('back').hidden=$('reader').hidden=$('cover').hidden=true
- $('title').textContent='한 장의 마음';reset();paint(draft?theme:0)
+ $('title').textContent='';reset();paint(draft?theme:0)
 }
 $('back').onclick=()=>{if(location.hash)history.replaceState(null,'',location.href.split('#')[0]);edit()}
 function route(){
